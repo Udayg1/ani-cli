@@ -310,7 +310,7 @@ fn main() {
                         if chosen.progress + 2 < total_episodes {
                             cache_response = Some(server.prefetch(chosen_id, chosen.progress + 2));
                         }
-                        let mpv_handle = server.play_episode(source.unwrap());
+                        let mpv_handle = server.play_episode(source.unwrap(), format!("{} -- Episode {}",chosen.media.title.english, chosen.progress + 1));
 
                         if !mpv_handle.is_err() {
                             let mpv_status = mpv_handle.unwrap();

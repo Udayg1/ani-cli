@@ -218,12 +218,13 @@ impl Server {
         })
     }
 
-    pub fn play_episode(&mut self, source: Source) -> std::io::Result<Playback> {
+    pub fn play_episode(&mut self, source: Source, title: String) -> std::io::Result<Playback> {
         let sock = self.output_dir.join("mpv.sock"); // your per-run temp dir
 
         let mut args = vec![
             format!("--input-ipc-server={}", sock.display()),
             "--no-terminal".to_string(),
+            format!("--title={title}"),
             "--demuxer-max-bytes=500MiB".to_string(),
             "--cache-on-disk=yes".to_string(),
             format!("--referrer={}", source.headers.referer),
