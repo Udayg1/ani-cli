@@ -75,20 +75,19 @@ fn main() {
                 for (i, entry) in data.iter().enumerate() {
                     let prog = entry.progress;
                     let media = entry.media.clone();
-                    let total_ep = entry.media.episodes.clone();
-
+                    let total_ep = entry.media.next_airing_episode.clone();
                     let mut ep_behind = -1;
 
                     if total_ep.is_none() {
-                        let next_air = media.next_airing_episode;
+                        let next_air = media.episodes;
 
                         if !next_air.is_none() {
-                            let next_airing = next_air.unwrap().episode;
-                            ep_behind = (next_airing - 1 - prog) as i64;
+                            let next_airing = next_air.unwrap();
+                            ep_behind = (next_airing - prog) as i64;
                         }
                     } else {
                         let total_episodes = total_ep.unwrap();
-                        ep_behind = (total_episodes - prog) as i64;
+                        ep_behind = (total_episodes.episode - prog - 1) as i64;
                     }
 
                     if ep_behind > 0 {
@@ -214,6 +213,8 @@ fn main() {
                                 println!("{}. {}", index + 1, item.title);
                             }
 
+                            println!("\nEnter anime number (0 - exit)");
+
                             let mut input = read_input();
 
                             while input as usize > result.len() {
@@ -227,7 +228,7 @@ fn main() {
                                     result.iter().nth((input - 1) as usize).unwrap().clone();
 
                                 anilist.save_cached_id(
-                                    chosen.id.to_string(),
+                                    chosen.media_id.to_string(),
                                     Source::Anichan,
                                     chosen_result.id,
                                 );
@@ -263,9 +264,12 @@ fn main() {
                 cached_resp,
                 index,
             } => {
-                let ep = chosen.media.clone().episodes.unwrap_or_else(|| {
-                    chosen.media.clone().next_airing_episode.unwrap().episode - 1
-                });
+                let ep;
+                if chosen.media.next_airing_episode.is_none() {
+                    ep = chosen.media.clone().episodes.unwrap_or(0);
+                } else {
+                    ep = chosen.media.next_airing_episode.clone().unwrap().episode - 1
+                }
                 if ep <= chosen.progress {
                     println!("-> No new episodes available");
                     State::Choose

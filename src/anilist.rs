@@ -401,7 +401,7 @@ impl Cache {
         slot.replace(id.into())?;
         let mut home = env::home_dir().unwrap();
         home.push(".local/share/ani-watch/info.txt");
-        self.save(&home);
+        let _ = self.save(&home);
         Some(())
     }
 }
