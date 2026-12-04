@@ -55,7 +55,8 @@ pub struct Source {
 pub struct SourceResult {
     pub id: u64,
     pub ok: bool,
-    pub result: Source,
+    pub result: Option<Source>,
+    pub error: Option<String>
 }
 
 #[derive(Deserialize, Debug)]

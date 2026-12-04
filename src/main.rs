@@ -302,67 +302,74 @@ fn main() {
 
                     let mut cache_response = None;
 
-                    if chosen.progress + 2 < total_episodes {
-                        cache_response = Some(server.prefetch(chosen_id, chosen.progress + 2));
-                    }
+                    if !source.is_none() {
+                        if chosen.progress + 2 < total_episodes {
+                            cache_response = Some(server.prefetch(chosen_id, chosen.progress + 2));
+                        }
+                        let mpv_handle = server.play_episode(source.unwrap());
 
-                    let mpv_handle = server.play_episode(source);
+                        if !mpv_handle.is_err() {
+                            let mpv_status = mpv_handle.unwrap();
 
-                    if !mpv_handle.is_err() {
-                        let mpv_status = mpv_handle.unwrap();
+                            if !mpv_status.duration.is_none() {
+                                let dur = mpv_status.duration.clone().unwrap();
 
-                        if !mpv_status.duration.is_none() {
-                            let dur = mpv_status.duration.clone().unwrap();
+                                if (mpv_status.position / dur) >= 0.90 || mpv_status.reached_end {
+                                    let episode = chosen.progress + 1;
 
-                            if (mpv_status.position / dur) >= 0.90 || mpv_status.reached_end {
-                                let episode = chosen.progress + 1;
+                                    match anilist.update_progress(&chosen, episode) {
+                                        Ok(Update::Completed) => {
+                                            data.remove(index);
+                                            let _ = rpc_tx.send(RpcMessage::Clear);
+                                            State::Choose
+                                        }
 
-                                match anilist.update_progress(&chosen, episode) {
-                                    Ok(Update::Completed) => {
-                                        data.remove(index);
-                                        let _ = rpc_tx.send(RpcMessage::Clear);
-                                        State::Choose
-                                    }
+                                        Ok(Update::Progress) => {
+                                            data[index].progress = episode;
+                                            chosen.progress += 1;
 
-                                    Ok(Update::Progress) => {
-                                        data[index].progress = episode;
-                                        chosen.progress += 1;
+                                            println!("-> Progress updated to {episode}");
 
-                                        println!("-> Progress updated to {episode}");
+                                            match cache_response {
+                                                Some(h) => State::Playing {
+                                                    chosen_id,
+                                                    chosen,
+                                                    cached_resp: Some(h),
+                                                    index,
+                                                },
 
-                                        match cache_response {
-                                            Some(h) => State::Playing {
-                                                chosen_id,
-                                                chosen,
-                                                cached_resp: Some(h),
-                                                index,
-                                            },
-
-                                            None => {
-                                                let _ = rpc_tx.send(RpcMessage::Clear);
-                                                println!("\n-> No new episode available");
-                                                State::Choose
+                                                None => {
+                                                    let _ = rpc_tx.send(RpcMessage::Clear);
+                                                    println!("\n-> No new episode available");
+                                                    State::Choose
+                                                }
                                             }
                                         }
+
+                                        Ok(Update::Unchanged) => {
+                                            let _ = rpc_tx.send(RpcMessage::Clear);
+                                            State::Choose
+                                        }
+
+                                        Err(e) => {
+                                            eprintln!("couldn't update AniList: {e}");
+
+                                            let _ = rpc_tx.send(RpcMessage::Clear);
+
+                                            State::Choose
+                                        }
                                     }
+                                } else {
+                                    let _ = rpc_tx.send(RpcMessage::Clear);
 
-                                    Ok(Update::Unchanged) => {
-                                        let _ = rpc_tx.send(RpcMessage::Clear);
-                                        State::Choose
-                                    }
+                                    println!("\n-> Skipping the update");
 
-                                    Err(e) => {
-                                        eprintln!("couldn't update AniList: {e}");
-
-                                        let _ = rpc_tx.send(RpcMessage::Clear);
-
-                                        State::Choose
-                                    }
+                                    State::Choose
                                 }
                             } else {
                                 let _ = rpc_tx.send(RpcMessage::Clear);
 
-                                println!("\n-> Skipping the update");
+                                println!("\n-> Skipping the update\n");
 
                                 State::Choose
                             }
@@ -374,10 +381,7 @@ fn main() {
                             State::Choose
                         }
                     } else {
-                        let _ = rpc_tx.send(RpcMessage::Clear);
-
-                        println!("\n-> Skipping the update\n");
-
+                        println!("\n-> No sources available for the current episode");
                         State::Choose
                     }
                 }
